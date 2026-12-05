@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Inteligente de Otimização - Linha Interflex</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fffaf5;
+            color: #1e293b;
+        }
+        /* Esteira central animada em Laranja e Branco */
+        .conveyor-belt {
+            background: repeating-linear-gradient(
+                -45deg,
+                #fff7ed,
+                #fff7ed 14px,
+                #ffedd5 14px,
+                #ffedd5 28px
+            );
+            background-size: 40px 40px;
+            animation: beltMove 2.2s linear infinite;
+        }
+        @keyframes beltMove {
+            0% { background-position: 40px 0; }
+            100% { background-position: 0 0; }
+        }
+        /* Barra de rolagem discreta */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #fff7ed;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #fdba74;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #f97316;
+        }
+        /* Impressão limpa do mapa */
+        @media print {
+            .no-print { display: none !important; }
+            body { background: #ffffff !important; }
+            #tab-mapa { height: auto !important; overflow: visible !important; }
+        }
+    </style>
+</head>
+<body class="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col select-none">
+
+    <!-- MENU SUPERIOR FIXO -->
+    <header class="bg-white border-b-2 border-orange-200 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-xs shrink-0 z-30 no-print">
+        <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 text-white flex items-center justify-center shadow-sm">
+                <i class="fa-solid fa-conveyor-belt-boxes text-base"></i>
+            </div>
+            <div>
+                <h1 class="text-sm sm:text-base font-black text-slate-900 tracking-tight leading-none">
+                    LINHA INTERFLEX <span class="text-orange-600">OTIMIZADA</span>
+                </h1>
+                <p class="text-[11px] font-medium text-slate-500 mt-0.5">Alocação Inteligente • Sem Repetição de Rua</p>
+            </div>
+        </div>
+
+        <!-- ABAS DE NAVEGAÇÃO (SEM ROLAR PÁGINA) -->
+        <nav class="flex items-center bg-orange-50 p-1 rounded-xl border border-orange-200 gap-1 overflow-x-auto max-w-full">
+            <button id="nav-btn-mapa" onclick="switchTab('mapa')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 bg-orange-500 text-white shadow-xs cursor-pointer whitespace-nowrap">
+                <i class="fa-solid fa-map-location-dot"></i> Mapa Operacional
+            </button>
+            <button id="nav-btn-equipe" onclick="switchTab('equipe')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-700 hover:bg-orange-100 cursor-pointer whitespace-nowrap">
+                <i class="fa-solid fa-users"></i> Equipes & Desempenho
+            </button>
+            <button id="nav-btn-ruas" onclick="switchTab('ruas')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-700 hover:bg-orange-100 cursor-pointer whitespace-nowrap">
+                <i class="fa-solid fa-sliders"></i> Ruas & Layout
+            </button>
+            <button id="nav-btn-historico" onclick="switchTab('historico')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-700 hover:bg-orange-100 cursor-pointer whitespace-nowrap">
+                <i class="fa-solid fa-clock-rotate-left"></i> Histórico & Backup
+            </button>
+        </nav>
+
+        <!-- BOTÕES DE AÇÃO RÁPIDA -->
+        <div class="flex items-center gap-1.5">
+            <button onclick="runSmartOptimization(false)" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-extrabold text-xs shadow-sm flex items-center gap-1.5 cursor-pointer transition active:scale-95">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> RODAR OTIMIZAÇÃO
+            </button>
+            <button onclick="confirmTurnHistory()" class="px-3 py-2 rounded-xl bg-white hover:bg-orange-50 text-orange-700 border border-orange-300 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition" title="Grava onde cada pessoa está agora para não repetir na próxima rodada">
+                <i class="fa-solid fa-check-double"></i> Confirmar Turno
+            </button>
+            <button id="btn-toggle-edit" onclick="toggleQuickEditMode()" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition">
+                <i class="fa-solid fa-pen-to-square text-orange-500"></i> <span id="edit-mode-label">Editar Mapa</span>
+            </button>
+            <button onclick="toggleSummaryDrawer()" class="px-2.5 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 font-bold text-xs flex items-center gap-1 cursor-pointer transition" title="Abrir/Fechar Resumo Lateral">
+                <i class="fa-solid fa-chart-pie"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- TOAST DE NOTIFICAÇÃO -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="flex-1 min-h-0 relative overflow-hidden">
+
+        <!-- =========================================================
+             ABA 1: MAPA OPERACIONAL (CABE NA TELA SEM ROLAR)
+        ========================================================== -->
+        <section id="tab-mapa" class="h-full flex flex-col p-2.5 sm:p-3.5 gap-2.5 overflow-y-auto lg:overflow-hidden">
+            
+            <!-- BARRA DE INDICADORES RÁPIDOS -->
+            <div class="bg-white rounded-2xl border border-orange-200 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs shrink-0">
+                <div class="flex items-center gap-4 flex-wrap text-xs">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+                        <span class="text-slate-500 font-semibold">Vagas Preenchidas:</span>
+                        <strong id="metric-filled-slots" class="text-slate-900 font-black">0 / 0</strong>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                        <span class="text-slate-500 font-semibold">Eficiência Geral:</span>
+                        <strong id="metric-efficiency" class="text-orange-600 font-black">0%</strong>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+                        <span class="text-slate-500 font-semibold">Equipe Ativa:</span>
+                        <strong id="metric-active-team" class="text-slate-900 font-black">0</strong>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-600">
+                    <span class="px-2 py-0.5 rounded-md bg-orange-50 border border-orange-200 text-orange-800">
+                        <i class="fa-solid fa-arrows-up-down-left-right mr-1"></i>Arraste um nome para trocar de lugar
+                    </span>
+                    <button onclick="window.print()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer no-print">
+                        <i class="fa-solid fa-print mr-1"></i>Imprimir
+                    </button>
+                </div>
+            </div>
+
+            <!-- CORPO DO LAYOUT OPERACIONAL (CENTRO: INTERFLEX + ESTEIRA + RUAS | DIREITA: VOLUMOSO + INDUÇÃO) -->
+            <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5">
+                
+                <!-- BLOCO CENTRAL: INTERFLEX (CIMA) + ESTEIRA (MEIO) + RUAS (BAIXO) -->
+                <div class="lg:col-span-9 flex flex-col justify-between gap-2 min-h-0">
+                    
+                    <!-- LADO SUPERIOR: INTERFLEX (M, N, U, V, P) -->
+                    <div class="flex-1 min-h-0 bg-white rounded-2xl border border-orange-200 p-2 flex flex-col shadow-2xs">
+                        <div class="flex items-center justify-between px-1 mb-1.5 shrink-0">
+                            <span class="text-[11px] font-black uppercase tracking-widest text-orange-600 flex items-center gap-1.5">
+                                <i class="fa-solid fa-layer-group"></i> INTERFLEX
+                            </span>
+                            <span class="text-[10px] font-semibold text-slate-400">Barra = Volumetria</span>
+                        </div>
+                        <div id="zone-interflex-grid" class="flex-1 min-h-0 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2"></div>
+                    </div>
+
+                    <!-- FAIXA CENTRAL: ESTEIRA -->
+                    <div class="h-11 shrink-0 rounded-xl border-2 border-orange-400 conveyor-belt flex items-center justify-between px-4 shadow-xs">
+                        <div class="flex items-center gap-2 text-orange-700 font-black text-xs">
+                            <i class="fa-solid fa-angles-left animate-pulse"></i>
+                            <span>GOL</span>
+                        </div>
+                        <div class="px-4 py-1 rounded-full bg-white/95 border border-orange-300 shadow-2xs flex items-center gap-2">
+                            <i class="fa-solid fa-arrows-left-right text-orange-500 text-xs"></i>
+                            <span class="text-xs font-black tracking-widest text-slate-900">ESTEIRA PRINCIPAL</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-orange-700 font-black text-xs">
+                            <span>INDUÇÃO</span>
+                            <i class="fa-solid fa-angles-left animate-pulse"></i>
+                        </div>
+                    </div>
+
+                    <!-- LADO INFERIOR: RUAS (F, O, T, W, X, I, Q) -->
+                    <div class="flex-1 min-h-0 bg-white rounded-2xl border border-orange-200 p-2 flex flex-col shadow-2xs">
+                        <div class="flex items-center justify-between px-1 mb-1.5 shrink-0">
+                            <span class="text-[11px] font-black uppercase tracking-widest text-orange-600 flex items-center gap-1.5">
+                                <i class="fa-solid fa-road"></i> RUAS
+                            </span>
+                            <span class="text-[10px] font-semibold text-slate-400">Sem repetição da última rua</span>
+                        </div>
+                        <div id="zone-ruas-grid" class="flex-1 min-h-0 grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2"></div>
+                    </div>
+                </div>
+
+                <!-- EXTREMIDADE DIREITA: VOLUMOSO + INDUÇÃO (6 VAGAS - SÓ HOMENS) -->
+                <div class="lg:col-span-3 flex flex-col gap-2 min-h-0">
+                    <!-- VOLUMOSO -->
+                    <div class="bg-white rounded-2xl border-2 border-orange-300 p-2 shadow-xs shrink-0">
+                        <div class="flex items-center justify-between mb-1 px-1">
+                            <span class="text-[10px] font-black uppercase tracking-wider text-orange-600">
+                                <i class="fa-solid fa-boxes-stacked mr-1"></i>Prioridade Máxima (Melhores)
+                            </span>
+                            <span class="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded">♂ Só Homens</span>
+                        </div>
+                        <div id="zone-volumoso-container"></div>
+                    </div>
+
+                    <!-- INDUÇÃO (6 PESSOAS - SÓ HOMENS) -->
+                    <div class="flex-1 min-h-0 bg-white rounded-2xl border-2 border-orange-400 p-2 shadow-xs flex flex-col">
+                        <div class="flex items-center justify-between mb-1 px-1 shrink-0">
+                            <span class="text-[10px] font-black uppercase tracking-wider text-orange-600">
+                                <i class="fa-solid fa-dolly mr-1"></i>Prioridade Segunda (6 Melhores)
+                            </span>
+                            <span class="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded">♂ Só Homens</span>
+                        </div>
+                        <div id="zone-inducao-container" class="flex-1 min-h-0 flex flex-col"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             ABA 2: EQUIPES & BARRA DE DESEMPENHO
+        ========================================================== -->
+        <section id="tab-equipe" class="hidden h-full overflow-y-auto p-4 sm:p-6">
+            <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
+                
+                <!-- FORMULÁRIO RÁPIDO DE CADASTRO -->
+                <div class="lg:col-span-4 bg-white rounded-2xl border border-orange-200 p-5 shadow-xs h-fit">
+                    <h2 class="text-base font-black text-slate-900 flex items-center gap-2 mb-1">
+                        <i class="fa-solid fa-user-plus text-orange-500"></i> Novo Colaborador
+                    </h2>
+                    <p class="text-xs text-slate-500 mb-4">Cadastre pessoas e defina a barra de desempenho e gênero.</p>
+                    
+                    <form onsubmit="quickAddPerson(event)" class="space-y-3.5">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Nome Completo</label>
+                            <input id="quick-person-name" type="text" required placeholder="Ex: João Oliveira" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Gênero</label>
+                                <select id="quick-person-gender" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white">
+                                    <option value="M">♂ Masculino (Homem)</option>
+                                    <option value="F">♀ Feminino (Mulher)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Status Inicial</label>
+                                <select id="quick-person-status" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white">
+                                    <option value="ACTIVE">Presente / Ativo</option>
+                                    <option value="ABSENT">Ausente / Folga</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs font-bold text-slate-700 mb-1">
+                                <span>Barra de Desempenho</span>
+                                <span id="quick-person-perf-val" class="text-orange-600 font-black">85%</span>
+                            </div>
+                            <input id="quick-person-perf" type="range" min="10" max="100" value="85" oninput="document.getElementById('quick-person-perf-val').textContent = this.value + '%'" class="w-full accent-orange-500 cursor-pointer">
+                        </div>
+                        <button type="submit" class="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs uppercase tracking-wider shadow-sm cursor-pointer transition">
+                            <i class="fa-solid fa-plus mr-1"></i> Adicionar à Equipe
+                        </button>
+                    </form>
+                </div>
+
+                <!-- LISTA DE PESSOAS E BARRAS DE DESEMPENHO -->
+                <div class="lg:col-span-8 bg-white rounded-2xl border border-orange-200 p-5 shadow-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h2 class="text-base font-black text-slate-900 flex items-center gap-2">
+                                <i class="fa-solid fa-ranking-star text-orange-500"></i> Equipe & Desempenho Individual
+                            </h2>
+                            <p class="text-xs text-slate-500">Ajuste a barra de desempenho diretamente ou altere gênero e presença.</p>
+                        </div>
+                        <div class="relative w-full sm:w-64">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                            <input id="team-search-input" type="text" oninput="renderTeamTab()" placeholder="Buscar colaborador..." class="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs focus:outline-none focus:border-orange-500">
+                        </div>
+                    </div>
+
+                    <div id="team-list-container" class="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[62vh] overflow-y-auto pr-1"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             ABA 3: RUAS & BARRA DE VOLUMETRIA
+        ========================================================== -->
+        <section id="tab-ruas" class="hidden h-full overflow-y-auto p-4 sm:p-6">
+            <div class="max-w-7xl mx-auto space-y-5">
+                <div class="bg-white rounded-2xl border border-orange-200 p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-base font-black text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-bar text-orange-500"></i> Configuração de Ruas, Volumetria e Vagas
+                        </h2>
+                        <p class="text-xs text-slate-500">Defina a volumetria de cada rua e quantas pessoas cabem em cada setor. Indução e Volumoso aceitam apenas homens.</p>
+                    </div>
+                    <form onsubmit="addNewSector(event)" class="flex flex-wrap items-center gap-2">
+                        <input id="new-sector-name" type="text" required placeholder="Nome da Rua (ex: Z)" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-orange-500">
+                        <select id="new-sector-zone" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-orange-500">
+                            <option value="INTERFLEX">Interflex</option>
+                            <option value="RUAS">Ruas</option>
+                        </select>
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs cursor-pointer transition">
+                            <i class="fa-solid fa-plus mr-1"></i> Criar Rua
+                        </button>
+                    </form>
+                </div>
+
+                <div id="sectors-config-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             ABA 4: HISTÓRICO ANTI-REPETIÇÃO & BACKUP
+        ========================================================== -->
+        <section id="tab-historico" class="hidden h-full overflow-y-auto p-4 sm:p-6">
+            <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div class="lg:col-span-5 bg-white rounded-2xl border border-orange-200 p-5 shadow-xs space-y-4 h-fit">
+                    <h2 class="text-base font-black text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-shield-halved text-orange-500"></i> Controle de Rodízio & Dados
+                    </h2>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        Sempre que você clica em <strong>Confirmar Turno</strong>, o sistema grava onde cada pessoa trabalhou para bloquear repetição na próxima rodada.
+                    </p>
+                    <div class="space-y-2.5 pt-2">
+                        <button onclick="clearRotationHistory()" class="w-full py-2.5 px-4 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-300 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition">
+                            <i class="fa-solid fa-eraser"></i> Limpar Histórico de Última Rua
+                        </button>
+                        <button onclick="exportBackupJSON()" class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition">
+                            <i class="fa-solid fa-download"></i> Baixar Backup Completo (.JSON)
+                        </button>
+                        <label class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition">
+                            <i class="fa-solid fa-upload text-orange-500"></i> Restaurar Arquivo (.JSON)
+                            <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden">
+                        </label>
+                        <button onclick="resetFactoryDefaults()" class="w-full py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition">
+                            <i class="fa-solid fa-rotate-left"></i> Restaurar Padrão de Fábrica
+                        </button>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-7 bg-white rounded-2xl border border-orange-200 p-5 shadow-xs">
+                    <h3 class="text-sm font-black text-slate-900 mb-3 flex items-center gap-2">
+                        <i class="fa-solid fa-ban text-orange-500"></i> Bloqueio Atual por Colaborador (Último Turno)
+                    </h3>
+                    <div id="history-matrix-container" class="divide-y divide-slate-100 max-h-[60vh] overflow-y-auto"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- PAINEL LATERAL RETRÁTIL (RESUMO DE ALOCAÇÃO) -->
+        <aside id="summary-drawer" class="hidden fixed top-14 right-0 bottom-0 w-80 sm:w-96 bg-white border-l-2 border-orange-200 shadow-2xl z-40 flex flex-col">
+            <div class="p-4 border-b border-orange-100 flex items-center justify-between bg-orange-50/70">
+                <h3 class="text-sm font-black text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-clipboard-check text-orange-500"></i> Resumo da Alocação
+                </h3>
+                <button onclick="toggleSummaryDrawer()" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-slate-900 flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="drawer-summary-list" class="flex-1 overflow-y-auto p-3 space-y-2.5"></div>
+        </aside>
+    </main>
+
+    <!-- MODAL DE EDIÇÃO DE COLABORADOR -->
+    <div id="person-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border-2 border-orange-300 max-w-md w-full p-5 shadow-2xl">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 id="person-modal-title" class="text-base font-black text-slate-900">Editar Colaborador</h3>
+                <button onclick="closePersonModal()" class="text-slate-400 hover:text-slate-700 cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form onsubmit="savePersonForm(event)" class="space-y-3.5 mt-4">
+                <input id="person-id-input" type="hidden">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Nome</label>
+                    <input id="person-name-input" type="text" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-orange-500">
+                </div>
+                <div>
+                    <div class="flex justify-between text-xs font-bold text-slate-700 mb-1">
+                        <span>Barra de Desempenho</span>
+                        <span id="person-perf-display" class="text-orange-600 font-black">85%</span>
+                    </div>
+                    <input id="person-perf-input" type="range" min="10" max="100" value="85" oninput="document.getElementById('person-perf-display').textContent = this.value + '%'" class="w-full accent-orange-500 cursor-pointer">
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Gênero</label>
+                        <select id="person-gender-input" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2 py-2 text-xs text-slate-900 focus:outline-none focus:border-orange-500">
+                            <option value="M">♂ Homem</option>
+                            <option value="F">♀ Mulher</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Status</label>
+                        <select id="person-status-input" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2 py-2 text-xs text-slate-900 focus:outline-none focus:border-orange-500">
+                            <option value="ACTIVE">Presente</option>
+                            <option value="ABSENT">Ausente</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Último Posto</label>
+                        <select id="person-last-sector-input" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2 py-2 text-xs text-slate-900 focus:outline-none focus:border-orange-500">
+                            <option value="">Livre</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closePersonModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">Cancelar</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs cursor-pointer">Salvar Alterações</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'interflex_otimizacao_laranja_v3';
+
+        const DEFAULT_SECTORS = [
+            // INTERFLEX
+            { id: 'sec_M', name: 'M', zone: 'INTERFLEX', volumetry: 82, slotsCount: 5, lockedCore: false, menOnly: false },
+            { id: 'sec_N', name: 'N', zone: 'INTERFLEX', volumetry: 74, slotsCount: 5, lockedCore: false, menOnly: false },
+            { id: 'sec_U', name: 'U', zone: 'INTERFLEX', volumetry: 92, slotsCount: 5, lockedCore: false, menOnly: false },
+            { id: 'sec_V', name: 'V', zone: 'INTERFLEX', volumetry: 88, slotsCount: 5, lockedCore: false, menOnly: false },
+            { id: 'sec_P', name: 'P', zone: 'INTERFLEX', volumetry: 68, slotsCount: 5, lockedCore: false, menOnly: false },
+
+            // RUAS
+            { id: 'sec_F', name: 'F', zone: 'RUAS', volumetry: 78, slotsCount: 4, lockedCore: false, menOnly: false },
+            { id: 'sec_O', name: 'O', zone: 'RUAS', volumetry: 64, slotsCount: 4, lockedCore: false, menOnly: false },
+            { id: 'sec_T', name: 'T', zone: 'RUAS', volumetry: 76, slotsCount: 4, lockedCore: false, menOnly: false },
+            { id: 'sec_W', name: 'W', zone: 'RUAS', volumetry: 85, slotsCount: 4, lockedCore: false, menOnly: false },
+            { id: 'sec_X', name: 'X', zone: 'RUAS', volumetry: 90, slotsCount: 4, lockedCore: false, menOnly: false },
+            { id: 'sec_I', name: 'I', zone: 'RUAS', volumetry: 72, slotsCount: 4, lockedCore: false, menOnly: false },
+            { id: 'sec_Q', name: 'Q', zone: 'RUAS', volumetry: 60, slotsCount: 4, lockedCore: false, menOnly: false },
+
+            // ÁREAS OPERACIONAIS ESPECIAIS
+            { id: 'sec_VOLUMOSO', name: 'VOLUMOSO', zone: 'SPECIAL', volumetry: 90, slotsCount: 2, lockedCore: true, menOnly: true },
+            { id: 'sec_INDUCAO', name: 'INDUÇÃO', zone: 'SPECIAL', volumetry: 96, slotsCount: 6, lockedCore: true, menOnly: true }
+        ];
+
+        const DEFAULT_PEOPLE = [
+            { id: 'p_1', name: 'Ana Silva', gender: 'F', performance: 96, status: 'ACTIVE', lastSectorId: 'sec_N' },
+            { id: 'p_2', name: 'Carlos Mendes', gender: 'M', performance: 95, status: 'ACTIVE', lastSectorId: 'sec_M' },
+            { id: 'p_3', name: 'Daniel Souza', gender: 'M', performance: 94, status: 'ACTIVE', lastSectorId: 'sec_U' },
+            { id: 'p_4', name: 'Mariana Costa', gender: 'F', performance: 92, status: 'ACTIVE', lastSectorId: 'sec_V' },
+            { id: 'p_5', name: 'Lucas Pereira', gender: 'M', performance: 91, status: 'ACTIVE', lastSectorId: 'sec_INDUCAO' },
+            { id: 'p_6', name: 'Fernanda Rocha', gender: 'F', performance: 90, status: 'ACTIVE', lastSectorId: 'sec_X' },
+            { id: 'p_7', name: 'Rafael Lima', gender: 'M', performance: 89, status: 'ACTIVE', lastSectorId: 'sec_W' },
+            { id: 'p_8', name: 'Juliana Alves', gender: 'F', performance: 88, status: 'ACTIVE', lastSectorId: 'sec_P' },
+            { id: 'p_9', name: 'Bruno Santos', gender: 'M', performance: 88, status: 'ACTIVE', lastSectorId: 'sec_VOLUMOSO' },
+            { id: 'p_10', name: 'Camila Dias', gender: 'F', performance: 86, status: 'ACTIVE', lastSectorId: 'sec_T' },
+            { id: 'p_11', name: 'Gabriel Nunes', gender: 'M', performance: 86, status: 'ACTIVE', lastSectorId: 'sec_I' },
+            { id: 'p_12', name: 'Beatriz Castro', gender: 'F', performance: 84, status: 'ACTIVE', lastSectorId: 'sec_F' },
+            { id: 'p_13', name: 'Rodrigo Martins', gender: 'M', performance: 84, status: 'ACTIVE', lastSectorId: 'sec_O' },
+            { id: 'p_14', name: 'Patrícia Gomes', gender: 'F', performance: 82, status: 'ACTIVE', lastSectorId: 'sec_Q' },
+            { id: 'p_15', name: 'Thiago Ribeiro', gender: 'M', performance: 82, status: 'ACTIVE', lastSectorId: 'sec_M' },
+            { id: 'p_16', name: 'Larissa Carvalho', gender: 'F', performance: 80, status: 'ACTIVE', lastSectorId: 'sec_M' },
+            { id: 'p_17', name: 'Felipe Barbosa', gender: 'M', performance: 80, status: 'ACTIVE', lastSectorId: 'sec_N' },
+            { id: 'p_18', name: 'Amanda Ferreira', gender: 'F', performance: 78, status: 'ACTIVE', lastSectorId: 'sec_U' },
+            { id: 'p_19', name: 'Diego Oliveira', gender: 'M', performance: 78, status: 'ACTIVE', lastSectorId: 'sec_V' },
+            { id: 'p_20', name: 'Vanessa Moreira', gender: 'F', performance: 76, status: 'ACTIVE', lastSectorId: 'sec_P' },
+            { id: 'p_21', name: 'Gustavo Cardoso', gender: 'M', performance: 76, status: 'ACTIVE', lastSectorId: 'sec_W' },
+            { id: 'p_22', name: 'Natália Teixeira', gender: 'F', performance: 74, status: 'ACTIVE', lastSectorId: 'sec_X' },
+            { id: 'p_23', name: 'Eduardo Correia', gender: 'M', performance: 74, status: 'ACTIVE', lastSectorId: 'sec_T' },
+            { id: 'p_24', name: 'Letícia Pinto', gender: 'F', performance: 72, status: 'ACTIVE', lastSectorId: 'sec_I' },
+            { id: 'p_25', name: 'Marcelo Araujo', gender: 'M', performance: 72, status: 'ACTIVE', lastSectorId: 'sec_F' },
+            { id: 'p_26', name: 'Renata Monteiro', gender: 'F', performance: 70, status: 'ACTIVE', lastSectorId: 'sec_O' },
+            { id: 'p_27', name: 'André Freitas', gender: 'M', performance: 70, status: 'ACTIVE', lastSectorId: 'sec_Q' },
+            { id: 'p_28', name: 'Bianca Moura', gender: 'F', performance: 68, status: 'ACTIVE', lastSectorId: 'sec_M' },
+            { id: 'p_29', name: 'Leandro Melo', gender: 'M', performance: 68, status: 'ACTIVE', lastSectorId: 'sec_INDUCAO' },
+            { id: 'p_30', name: 'Tatiane Vieira', gender: 'F', performance: 66, status: 'ACTIVE', lastSectorId: 'sec_N' },
+            { id: 'p_31', name: 'Vitor Hugo', gender: 'M', performance: 66, status: 'ACTIVE', lastSectorId: 'sec_U' },
+            { id: 'p_32', name: 'Sabrina Duarte', gender: 'F', performance: 64, status: 'ACTIVE', lastSectorId: 'sec_V' },
+            { id: 'p_33', name: 'Igor Batista', gender: 'M', performance: 64, status: 'ACTIVE', lastSectorId: 'sec_P' },
+            { id: 'p_34', name: 'Priscila Campos', gender: 'F', performance: 62, status: 'ACTIVE', lastSectorId: 'sec_W' },
+            { id: 'p_35', name: 'Henrique Reis', gender: 'M', performance: 62, status: 'ACTIVE', lastSectorId: 'sec_X' },
+            { id: 'p_36', name: 'Aline Machado', gender: 'F', performance: 60, status: 'ACTIVE', lastSectorId: 'sec_T' },
+            { id: 'p_37', name: 'Caio Borges', gender: 'M', performance: 60, status: 'ACTIVE', lastSectorId: 'sec_I' },
+            { id: 'p_38', name: 'Débora Lopes', gender: 'F', performance: 58, status: 'ACTIVE', lastSectorId: 'sec_F' },
+            { id: 'p_39', name: 'Fábio Neves', gender: 'M', performance: 58, status: 'ACTIVE', lastSectorId: 'sec_O' },
+            { id: 'p_40', name: 'Jéssica Cunha', gender: 'F', performance: 56, status: 'ACTIVE', lastSectorId: 'sec_Q' },
+            { id: 'p_41', name: 'Matheus Pires', gender: 'M', performance: 87, status: 'ACTIVE', lastSectorId: 'sec_M' },
+            { id: 'p_42', name: 'Carolina Farias', gender: 'F', performance: 85, status: 'ACTIVE', lastSectorId: 'sec_U' },
+            { id: 'p_43', name: 'Samuel Tavares', gender: 'M', performance: 83, status: 'ACTIVE', lastSectorId: 'sec_V' },
+            { id: 'p_44', name: 'Elaine Siqueira', gender: 'F', performance: 79, status: 'ACTIVE', lastSectorId: 'sec_X' },
+            { id: 'p_45', name: 'Wesley Barros', gender: 'M', performance: 77, status: 'ACTIVE', lastSectorId: 'sec_W' },
+            { id: 'p_46', name: 'Monique Xavier', gender: 'F', performance: 73, status: 'ACTIVE', lastSectorId: 'sec_P' },
+            { id: 'p_47', name: 'Renan Guimarães', gender: 'M', performance: 71, status: 'ACTIVE', lastSectorId: 'sec_T' },
+            { id: 'p_48', name: 'Sílvia Rezende', gender: 'F', performance: 67, status: 'ACTIVE', lastSectorId: 'sec_I' },
+            { id: 'p_49', name: 'Alexandre Macedo', gender: 'M', performance: 85, status: 'ACTIVE', lastSectorId: 'sec_INDUCAO' },
+            { id: 'p_50', name: 'Cláudia Coelho', gender: 'F', performance: 77, status: 'ACTIVE', lastSectorId: 'sec_F' },
+            { id: 'p_51', name: 'Otávio Nogueira', gender: 'M', performance: 75, status: 'ACTIVE', lastSectorId: 'sec_VOLUMOSO' },
+            { id: 'p_52', name: 'Helena Paiva', gender: 'F', performance: 71, status: 'ACTIVE', lastSectorId: 'sec_O' },
+            { id: 'p_53', name: 'Murilo Aguiar', gender: 'M', performance: 69, status: 'ACTIVE', lastSectorId: 'sec_Q' },
+            { id: 'p_54', name: 'Lorena Andrade', gender: 'F', performance: 65, status: 'ACTIVE', lastSectorId: 'sec_N' },
+            { id: 'p_55', name: 'Danilo Brito', gender: 'M', performance: 63, status: 'ACTIVE', lastSectorId: 'sec_M' },
+            { id: 'p_56', name: 'Mônica Vasconcelos', gender: 'F', performance: 59, status: 'ACTIVE', lastSectorId: 'sec_U' },
+            { id: 'p_57', name: 'Sérgio Leite', gender: 'M', performance: 57, status: 'ACTIVE', lastSectorId: 'sec_V' },
+            { id: 'p_58', name: 'Raquel Peixoto', gender: 'F', performance: 81, status: 'ACTIVE', lastSectorId: 'sec_W' },
+            { id: 'p_59', name: 'César Dantas', gender: 'M', performance: 79, status: 'ACTIVE', lastSectorId: 'sec_X' },
+            { id: 'p_60', name: 'Vera Lúcia', gender: 'F', performance: 73, status: 'ABSENT', lastSectorId: 'sec_P' }
+        ];
+
+        const state = {
+            sectors: [],
+            people: [],
+            assignments: {},
+            quickEditMode: false,
+            activeTab: 'mapa',
+            draggedSlot: null
+        };
+
+        // =========================================================
+        // INICIALIZAÇÃO E MIGRAÇÃO DE DADOS
+        // =========================================================
+        function initApp() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    state.sectors = (parsed.sectors || JSON.parse(JSON.stringify(DEFAULT_SECTORS))).filter(s => s.id !== 'sec_GOL');
+                    state.people = (parsed.people || JSON.parse(JSON.stringify(DEFAULT_PEOPLE))).map(p => ({
+                        ...p,
+                        gender: p.gender || inferGenderFromName(p.name)
+                    }));
+                    state.sectors.forEach(sec => {
+                        if (sec.id === 'sec_F') {
+                            sec.zone = 'RUAS';
+                        }
+                        if (sec.id === 'sec_INDUCAO') {
+                            sec.name = 'INDUÇÃO';
+                            sec.menOnly = true;
+                            if (!parsed.inducao6Applied) {
+                                sec.slotsCount = 6;
+                            }
+                        }
+                        if (sec.id === 'sec_VOLUMOSO') {
+                            sec.name = 'VOLUMOSO';
+                            sec.menOnly = true;
+                        }
+                    });
+                    state.assignments = parsed.assignments || {};
+                    syncAssignmentSlots();
+
+                    // Garante que nenhuma mulher esteja em Indução ou Volumoso
+                    state.sectors.forEach(sec => {
+                        if (isSectorMenOnly(sec) && state.assignments[sec.id]) {
+                            state.assignments[sec.id].forEach(slot => {
+                                if (slot.personId) {
+                                    const p = state.people.find(x => x.id === slot.personId);
+                                    if (p && p.gender !== 'M') {
+                                        slot.personId = null;
+                                        slot.locked = false;
+                                    }
+                                }
+                            });
+                        }
+                    });
+
+                    saveToLocalStorage(false);
+                    renderAll();
+                    return;
+                } catch (e) {
+                    console.error('Erro ao carregar dados:', e);
+                }
+            }
+
+            state.sectors = JSON.parse(JSON.stringify(DEFAULT_SECTORS));
+            state.people = JSON.parse(JSON.stringify(DEFAULT_PEOPLE));
+            syncAssignmentSlots();
+            runSmartOptimization(true);
+        }
+
+        function inferGenderFromName(name) {
+            const first = (name || '').trim().split(' ')[0].toLowerCase();
+            return first.endsWith('a') ? 'F' : 'M';
+        }
+
+        function isSectorMenOnly(sec) {
+            return Boolean(sec && (sec.menOnly || sec.id === 'sec_INDUCAO' || sec.id === 'sec_VOLUMOSO'));
+        }
+
+        function formatSectorLabel(sec) {
+            if (!sec) return 'Livre';
+            return sec.zone === 'SPECIAL' ? sec.name : `Rua ${sec.name}`;
+        }
+
+        function syncAssignmentSlots() {
+            const validIds = new Set(state.sectors.map(s => s.id));
+            Object.keys(state.assignments).forEach(k => {
+                if (!validIds.has(k)) delete state.assignments[k];
+            });
+
+            state.sectors.forEach(sec => {
+                if (!Array.isArray(state.assignments[sec.id])) {
+                    state.assignments[sec.id] = [];
+                }
+                const arr = state.assignments[sec.id];
+                while (arr.length < sec.slotsCount) {
+                    arr.push({ personId: null, locked: false });
+                }
+                if (arr.length > sec.slotsCount) {
+                    arr.length = sec.slotsCount;
+                }
+                arr.forEach(slot => {
+                    if (slot.personId) {
+                        const p = state.people.find(x => x.id === slot.personId);
+                        if (!p || p.status !== 'ACTIVE' || (isSectorMenOnly(sec) && p.gender !== 'M')) {
+                            slot.personId = null;
+                            slot.locked = false;
+                        }
+                    }
+                });
+            });
+        }
+
+        function saveToLocalStorage(notify = true) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                sectors: state.sectors,
+                people: state.people,
+                assignments: state.assignments,
+                inducao6Applied: true
+            }));
+            if (notify) showToast('Alterações salvas automaticamente!', 'success');
+        }
+
+        // =========================================================
+        // NAVEGAÇÃO ENTRE ABAS
+        // =========================================================
+        function switchTab(tabName) {
+            state.activeTab = tabName;
+            ['mapa', 'equipe', 'ruas', 'historico'].forEach(t => {
+                const sec = document.getElementById(`tab-${t}`);
+                const btn = document.getElementById(`nav-btn-${t}`);
+                if (!sec || !btn) return;
+                if (t === tabName) {
+                    sec.classList.remove('hidden');
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 bg-orange-500 text-white shadow-xs cursor-pointer whitespace-nowrap';
+                } else {
+                    sec.classList.add('hidden');
+                    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-700 hover:bg-orange-100 cursor-pointer whitespace-nowrap';
+                }
+            });
+            renderAll();
+        }
+
+        function toggleSummaryDrawer() {
+            const drawer = document.getElementById('summary-drawer');
+            drawer.classList.toggle('hidden');
+            renderSummaryDrawer();
+        }
+
+        function toggleQuickEditMode() {
+            state.quickEditMode = !state.quickEditMode;
+            const label = document.getElementById('edit-mode-label');
+            const btn = document.getElementById('btn-toggle-edit');
+            if (state.quickEditMode) {
+                label.textContent = 'Concluir Edição';
+                btn.className = 'px-3 py-2 rounded-xl bg-orange-100 text-orange-800 border border-orange-400 font-extrabold text-xs flex items-center gap-1.5 cursor-pointer transition';
+            } else {
+                label.textContent = 'Editar Mapa';
+                btn.className = 'px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition';
+            }
+            renderMapTab();
+        }
+
+        // =========================================================
+        // MOTOR DE ALOCAÇÃO INTELIGENTE (SEM REPETIÇÃO + SÓ HOMENS INDUÇÃO/VOLUMOSO)
+        // =========================================================
+        function runSmartOptimization(silent = false) {
+            syncAssignmentSlots();
+
+            const lockedPersonIds = new Set();
+            state.sectors.forEach(sec => {
+                state.assignments[sec.id].forEach(slot => {
+                    if (slot.locked && slot.personId) {
+                        lockedPersonIds.add(slot.personId);
+                    } else {
+                        slot.personId = null;
+                    }
+                });
+            });
+
+            // Candidatos ativos disponíveis ordenados estritamente do MAIOR desempenho para o menor
+            const availablePeople = state.people
+                .filter(p => p.status === 'ACTIVE' && !lockedPersonIds.has(p.id))
+                .sort((a, b) => (b.performance - a.performance) || (Math.random() - 0.5));
+
+            // Ordem de prioridade: 1º INDUÇÃO -> 2º VOLUMOSO -> 3º Demais ruas da maior para menor volumetria
+            const sortedSectors = [...state.sectors].sort((a, b) => {
+                const priorityWeight = (sec) => {
+                    if (sec.id === 'sec_INDUCAO') return 3;
+                    if (sec.id === 'sec_VOLUMOSO') return 2;
+                    return 1;
+                };
+                const pA = priorityWeight(a);
+                const pB = priorityWeight(b);
+                if (pA !== pB) return pB - pA;
+                return b.volumetry - a.volumetry;
+            });
+
+            const openSlots = [];
+            sortedSectors.forEach(sec => {
+                state.assignments[sec.id].forEach((slot, idx) => {
+                    if (!slot.locked) {
+                        openSlots.push({
+                            sectorId: sec.id,
+                            sectorName: sec.name,
+                            volumetry: sec.volumetry,
+                            menOnly: isSectorMenOnly(sec),
+                            slotIndex: idx
+                        });
+                    }
+                });
+            });
+
+            let forcedRepeats = 0;
+
+            openSlots.forEach(target => {
+                if (availablePeople.length === 0) return;
+
+                // Como availablePeople está ordenado por maior desempenho, o primeiro índice válido
+                // garante automaticamente os MELHORES disponíveis na Indução e no Volumoso sem repetir
+                let chosenIdx = availablePeople.findIndex(p => {
+                    if (target.menOnly && p.gender !== 'M') return false;
+                    return p.lastSectorId !== target.sectorId;
+                });
+
+                // Fallback caso faltem opções sem repetir: mantém a regra de só homens e maior desempenho
+                if (chosenIdx === -1) {
+                    chosenIdx = availablePeople.findIndex(p => !target.menOnly || p.gender === 'M');
+                    if (chosenIdx !== -1) forcedRepeats++;
+                }
+
+                if (chosenIdx === -1) return;
+
+                const [chosenPerson] = availablePeople.splice(chosenIdx, 1);
+                state.assignments[target.sectorId][target.slotIndex].personId = chosenPerson.id;
+            });
+
+            saveToLocalStorage(false);
+            renderAll();
+
+            if (!silent) {
+                if (forcedRepeats > 0) {
+                    showToast(`Otimização concluída (${forcedRepeats} repetição inevitável por falta de pessoas livres).`, 'warning');
+                } else {
+                    showToast('Alocação inteligente concluída! Zero repetições e regras aplicadas.', 'success');
+                }
+            }
+        }
+
+        function confirmTurnHistory() {
+            let count = 0;
+            state.sectors.forEach(sec => {
+                (state.assignments[sec.id] || []).forEach(slot => {
+                    if (slot.personId) {
+                        const p = state.people.find(x => x.id === slot.personId);
+                        if (p) {
+                            p.lastSectorId = sec.id;
+                            count++;
+                        }
+                    }
+                });
+            });
+            saveToLocalStorage(false);
+            renderAll();
+            showToast(`Histórico gravado para ${count} pessoas! Ninguém repetirá a rua na próxima rodada.`, 'success');
+        }
+
+        // =========================================================
+        // CORES E ESTILOS DE VOLUMETRIA / DESEMPENHO
+        // =========================================================
+        function getVolumetryStyle(vol) {
+            if (vol >= 85) {
+                return {
+                    border: 'border-orange-500',
+                    headerBg: 'bg-orange-100/90',
+                    bar: 'bg-orange-600',
+                    text: 'text-orange-700',
+                    badge: 'bg-orange-100 text-orange-800 border-orange-300'
+                };
+            }
+            if (vol >= 70) {
+                return {
+                    border: 'border-amber-400',
+                    headerBg: 'bg-amber-50',
+                    bar: 'bg-amber-500',
+                    text: 'text-amber-700',
+                    badge: 'bg-amber-100 text-amber-800 border-amber-300'
+                };
+            }
+            return {
+                border: 'border-orange-200',
+                headerBg: 'bg-orange-50/60',
+                bar: 'bg-orange-400',
+                text: 'text-slate-700',
+                badge: 'bg-slate-100 text-slate-700 border-slate-300'
+            };
+        }
+
+        function getPerformanceBarColor(perf) {
+            if (perf >= 85) return 'bg-emerald-500';
+            if (perf >= 70) return 'bg-orange-500';
+            return 'bg-amber-500';
+        }
+
+        // =========================================================
+        // RENDERIZAÇÃO GERAL
+        // =========================================================
+        function renderAll() {
+            syncAssignmentSlots();
+            updateSummaryMetrics();
+            renderMapTab();
+            if (state.activeTab === 'equipe') renderTeamTab();
+            if (state.activeTab === 'ruas') renderSectorsConfigTab();
+            if (state.activeTab === 'historico') renderHistoryTab();
+            if (!document.getElementById('summary-drawer').classList.contains('hidden')) {
+                renderSummaryDrawer();
+            }
+        }
+
+        function updateSummaryMetrics() {
+            let totalSlots = 0;
+            let filledSlots = 0;
+            let weightedPerfSum = 0;
+            let weightSum = 0;
+
+            state.sectors.forEach(sec => {
+                totalSlots += sec.slotsCount;
+                (state.assignments[sec.id] || []).forEach(slot => {
+                    if (slot.personId) {
+                        const p = state.people.find(x => x.id === slot.personId);
+                        if (p) {
+                            filledSlots++;
+                            weightedPerfSum += p.performance * sec.volumetry;
+                            weightSum += sec.volumetry;
+                        }
+                    }
+                });
+            });
+
+            const activeCount = state.people.filter(p => p.status === 'ACTIVE').length;
+            const eff = weightSum > 0 ? Math.round(weightedPerfSum / weightSum) : 0;
+
+            document.getElementById('metric-filled-slots').textContent = `${filledSlots} / ${totalSlots}`;
+            document.getElementById('metric-efficiency').textContent = `${eff}%`;
+            document.getElementById('metric-active-team').textContent = `${activeCount} pessoas`;
+        }
+
+        function renderMapTab() {
+            const interflexSectors = state.sectors.filter(s => s.zone === 'INTERFLEX');
+            const ruasSectors = state.sectors.filter(s => s.zone === 'RUAS');
+            const volumosoSector = state.sectors.find(s => s.id === 'sec_VOLUMOSO');
+            const inducaoSector = state.sectors.find(s => s.id === 'sec_INDUCAO');
+
+            document.getElementById('zone-interflex-grid').innerHTML = interflexSectors.map(sec => renderSectorCard(sec, false)).join('');
+            document.getElementById('zone-ruas-grid').innerHTML = ruasSectors.map(sec => renderSectorCard(sec, false)).join('');
+            document.getElementById('zone-volumoso-container').innerHTML = volumosoSector ? renderSectorCard(volumosoSector, true) : '';
+            document.getElementById('zone-inducao-container').innerHTML = inducaoSector ? renderSectorCard(inducaoSector, true) : '';
+        }
+
+        function renderSectorCard(sec, compact = false) {
+            const style = getVolumetryStyle(sec.volumetry);
+            const slots = state.assignments[sec.id] || [];
+            const menOnlyBadge = isSectorMenOnly(sec)
+                ? `<span class="px-1 py-0.2 rounded bg-blue-100 text-blue-800 border border-blue-300 text-[9px] font-extrabold shrink-0" title="Exclusivo Homens">♂</span>`
+                : '';
+
+            const editControls = state.quickEditMode ? `
+                <div class="mt-1 pt-1 border-t border-orange-200/70 flex items-center justify-between gap-1 text-[10px]">
+                    <div class="flex items-center gap-1">
+                        <button onclick="adjustSlots('${sec.id}', -1)" class="w-4 h-4 rounded bg-white border border-slate-300 text-slate-700 font-black hover:bg-orange-100 cursor-pointer">-</button>
+                        <span class="font-bold text-slate-700">${sec.slotsCount}v</span>
+                        <button onclick="adjustSlots('${sec.id}', 1)" class="w-4 h-4 rounded bg-white border border-slate-300 text-slate-700 font-black hover:bg-orange-100 cursor-pointer">+</button>
+                    </div>
+                    <input type="range" min="10" max="100" value="${sec.volumetry}" onchange="updateSectorVolumetry('${sec.id}', this.value)" class="w-14 accent-orange-500 cursor-pointer" title="Volumetria">
+                </div>
+            ` : '';
+
+            const slotsHTML = slots.map((slot, idx) => {
+                const person = slot.personId ? state.people.find(p => p.id === slot.personId) : null;
+                if (!person) {
+                    return `
+                        <div 
+                            ondragover="handleDragOver(event)" 
+                            ondrop="handleDrop(event, '${sec.id}', ${idx})"
+                            class="rounded-lg border border-dashed border-orange-300 bg-orange-50/40 px-2 py-1 text-[10px] text-slate-400 flex items-center justify-center min-h-[26px]">
+                            Vaga livre
+                        </div>
+                    `;
+                }
+
+                const isRepeated = person.lastSectorId === sec.id;
+                const perfColor = getPerformanceBarColor(person.performance);
+                const genderIcon = person.gender === 'M'
+                    ? `<span class="text-blue-600 font-black text-[9px]">♂</span>`
+                    : `<span class="text-pink-600 font-black text-[9px]">♀</span>`;
+
+                return `
+                    <div 
+                        draggable="true"
+                        ondragstart="handleDragStart(event, '${sec.id}', ${idx})"
+                        ondragover="handleDragOver(event)"
+                        ondrop="handleDrop(event, '${sec.id}', ${idx})"
+                        class="group relative rounded-lg border ${slot.locked ? 'border-orange-500 bg-orange-50' : isRepeated ? 'border-rose-400 bg-rose-50' : 'border-slate-200 bg-white hover:border-orange-400'} px-2 py-1 shadow-2xs cursor-grab active:cursor-grabbing transition">
+                        <div class="flex items-center justify-between gap-1">
+                            <div class="flex items-center gap-1 min-w-0">
+                                ${genderIcon}
+                                <span class="text-[11px] font-bold text-slate-900 truncate" title="${person.name} (${person.performance}%)">${person.name}</span>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <span class="text-[9px] font-extrabold text-slate-600">${person.performance}%</span>
+                                <button onclick="toggleSlotLock('${sec.id}', ${idx})" class="text-[9px] ${slot.locked ? 'text-orange-600' : 'text-slate-300 hover:text-orange-500'} cursor-pointer" title="${slot.locked ? 'Destravar posição' : 'Travar pessoa nesta posição'}">
+                                    <i class="fa-solid ${slot.locked ? 'fa-lock' : 'fa-lock-open'}"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden mt-0.5">
+                            <div class="h-full ${perfColor}" style="width: ${person.performance}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const gridColsClass = (sec.id === 'sec_INDUCAO' || (compact && slots.length >= 4))
+                ? 'grid grid-cols-2 gap-1'
+                : 'flex flex-col gap-1';
+
+            return `
+                <div class="rounded-xl border ${style.border} bg-white flex flex-col justify-between overflow-hidden shadow-2xs h-full">
+                    <div class="${style.headerBg} px-2 py-1 border-b border-orange-200/70 shrink-0">
+                        <div class="flex items-center justify-between gap-1">
+                            <div class="flex items-center gap-1 min-w-0">
+                                <span class="font-black text-xs text-slate-900 tracking-wide truncate">${sec.name}</span>
+                                ${menOnlyBadge}
+                            </div>
+                            <span class="text-[10px] font-black ${style.text} shrink-0">${sec.volumetry}%</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-white rounded-full overflow-hidden mt-0.5 border border-orange-200/70" title="Volumetria ${formatSectorLabel(sec)}: ${sec.volumetry}%">
+                            <div class="h-full ${style.bar} transition-all duration-300" style="width: ${sec.volumetry}%"></div>
+                        </div>
+                        ${editControls}
+                    </div>
+                    <div class="p-1.5 flex-1 ${gridColsClass} content-start overflow-y-auto">
+                        ${slotsHTML}
+                    </div>
+                </div>
+            `;
+        }
+
+        // =========================================================
+        // DRAG AND DROP (TROCA MANUAL ENTRE POSIÇÕES)
+        // =========================================================
+        function handleDragStart(event, secId, slotIdx) {
+            state.draggedSlot = { secId, slotIdx };
+            event.dataTransfer.effectAllowed = 'move';
+        }
+
+        function handleDragOver(event) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+        }
+
+        function handleDrop(event, targetSecId, targetSlotIdx) {
+            event.preventDefault();
+            if (!state.draggedSlot) return;
+            const { secId, slotIdx } = state.draggedSlot;
+            state.draggedSlot = null;
+            if (secId === targetSecId && slotIdx === targetSlotIdx) return;
+            swapSlots(secId, slotIdx, targetSecId, targetSlotIdx);
+        }
+
+        function swapSlots(secA, idxA, secB, idxB) {
+            const slotA = state.assignments[secA]?.[idxA];
+            const slotB = state.assignments[secB]?.[idxB];
+            const sectorObjA = state.sectors.find(s => s.id === secA);
+            const sectorObjB = state.sectors.find(s => s.id === secB);
+            if (!slotA || !slotB || !sectorObjA || !sectorObjB) return;
+
+            const personA = slotA.personId ? state.people.find(p => p.id === slotA.personId) : null;
+            const personB = slotB.personId ? state.people.find(p => p.id === slotB.personId) : null;
+
+            if ((isSectorMenOnly(sectorObjB) && personA && personA.gender !== 'M') ||
+                (isSectorMenOnly(sectorObjA) && personB && personB.gender !== 'M')) {
+                showToast('Indução e Volumoso permitem apenas homens!', 'warning');
+                return;
+            }
+
+            const tempPerson = slotA.personId;
+            const tempLock = slotA.locked;
+            slotA.personId = slotB.personId;
+            slotA.locked = slotB.locked;
+            slotB.personId = tempPerson;
+            slotB.locked = tempLock;
+
+            saveToLocalStorage(false);
+            renderAll();
+            showToast('Posições trocadas manualmente!', 'success');
+        }
+
+        function toggleSlotLock(secId, idx) {
+            const slot = state.assignments[secId]?.[idx];
+            if (!slot || !slot.personId) return;
+            slot.locked = !slot.locked;
+            saveToLocalStorage(false);
+            renderMapTab();
+        }
+
+        // =========================================================
+        // ABA 2: EQUIPE & DESEMPENHO
+        // =========================================================
+        function renderTeamTab() {
+            const query = (document.getElementById('team-search-input')?.value || '').toLowerCase();
+            const container = document.getElementById('team-list-container');
+            if (!container) return;
+
+            const filtered = state.people.filter(p => p.name.toLowerCase().includes(query));
+
+            container.innerHTML = filtered.map(person => {
+                const assignedSec = getAssignedSectorOfPerson(person.id);
+                const lastSecObj = state.sectors.find(s => s.id === person.lastSectorId);
+                const lastLabel = formatSectorLabel(lastSecObj);
+                const perfColor = getPerformanceBarColor(person.performance);
+                const isAbsent = person.status !== 'ACTIVE';
+
+                const genderBadge = person.gender === 'M'
+                    ? `<span class="px-1.5 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-700 text-[10px] font-bold">♂ Homem</span>`
+                    : `<span class="px-1.5 py-0.5 rounded bg-pink-50 border border-pink-200 text-pink-700 text-[10px] font-bold">♀ Mulher</span>`;
+
+                return `
+                    <div class="rounded-xl border ${isAbsent ? 'border-slate-200 bg-slate-50 opacity-65' : 'border-orange-200 bg-white'} p-3 shadow-2xs flex flex-col justify-between gap-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="text-xs font-extrabold text-slate-900 truncate">${person.name}</span>
+                                    ${genderBadge}
+                                    ${assignedSec
+                                        ? `<span class="px-1.5 py-0.5 rounded bg-orange-100 border border-orange-300 text-orange-800 text-[10px] font-extrabold">${formatSectorLabel(assignedSec)}</span>`
+                                        : isAbsent
+                                            ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">Ausente</span>`
+                                            : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]">Disponível</span>`
+                                    }
+                                </div>
+                                <p class="text-[11px] text-slate-500 mt-0.5">Último turno: <strong class="text-slate-700">${lastLabel}</strong></p>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="togglePersonStatus('${person.id}')" class="px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer ${isAbsent ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-amber-50 border-amber-200 text-amber-700'}">
+                                    ${isAbsent ? 'Ativar' : 'Falta'}
+                                </button>
+                                <button onclick="openEditPersonModal('${person.id}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-700 hover:text-orange-700 text-xs cursor-pointer" title="Editar">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                                <button onclick="deletePerson('${person.id}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 text-xs cursor-pointer" title="Excluir">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between text-[11px] font-bold mb-1">
+                                <span class="text-slate-600">Desempenho</span>
+                                <span class="text-orange-600 font-black">${person.performance}%</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <div class="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                                    <div class="h-full ${perfColor}" style="width: ${person.performance}%"></div>
+                                </div>
+                                <input type="range" min="10" max="100" value="${person.performance}" onchange="updatePersonPerformance('${person.id}', this.value)" class="w-20 accent-orange-500 cursor-pointer">
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function quickAddPerson(event) {
+            event.preventDefault();
+            const nameInput = document.getElementById('quick-person-name');
+            const genderInput = document.getElementById('quick-person-gender');
+            const perfInput = document.getElementById('quick-person-perf');
+            const statusInput = document.getElementById('quick-person-status');
+
+            const name = nameInput.value.trim();
+            if (!name) return;
+
+            state.people.unshift({
+                id: 'p_' + Date.now(),
+                name,
+                gender: genderInput.value,
+                performance: parseInt(perfInput.value, 10),
+                status: statusInput.value,
+                lastSectorId: ''
+            });
+
+            nameInput.value = '';
+            saveToLocalStorage(false);
+            renderAll();
+            showToast(`${name} adicionado à equipe!`, 'success');
+        }
+
+        function updatePersonPerformance(personId, value) {
+            const p = state.people.find(x => x.id === personId);
+            if (!p) return;
+            p.performance = parseInt(value, 10);
+            saveToLocalStorage(false);
+            renderAll();
+        }
+
+        function togglePersonStatus(personId) {
+            const p = state.people.find(x => x.id === personId);
+            if (!p) return;
+            p.status = p.status === 'ACTIVE' ? 'ABSENT' : 'ACTIVE';
+            syncAssignmentSlots();
+            saveToLocalStorage(false);
+            renderAll();
+        }
+
+        function deletePerson(personId) {
+            state.people = state.people.filter(p => p.id !== personId);
+            syncAssignmentSlots();
+            saveToLocalStorage(false);
+            renderAll();
+            showToast('Colaborador removido.', 'info');
+        }
+
+        function openEditPersonModal(personId) {
+            const p = state.people.find(x => x.id === personId);
+            if (!p) return;
+            document.getElementById('person-id-input').value = p.id;
+            document.getElementById('person-name-input').value = p.name;
+            document.getElementById('person-gender-input').value = p.gender || 'M';
+            document.getElementById('person-perf-input').value = p.performance;
+            document.getElementById('person-perf-display').textContent = p.performance + '%';
+            document.getElementById('person-status-input').value = p.status;
+
+            const sel = document.getElementById('person-last-sector-input');
+            sel.innerHTML = `<option value="">Livre (Nenhum)</option>` + state.sectors.map(s =>
+                `<option value="${s.id}" ${p.lastSectorId === s.id ? 'selected' : ''}>${formatSectorLabel(s)}</option>`
+            ).join('');
+
+            const modal = document.getElementById('person-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closePersonModal() {
+            const modal = document.getElementById('person-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function savePersonForm(event) {
+            event.preventDefault();
+            const id = document.getElementById('person-id-input').value;
+            const p = state.people.find(x => x.id === id);
+            if (!p) return;
+
+            p.name = document.getElementById('person-name-input').value.trim();
+            p.gender = document.getElementById('person-gender-input').value;
+            p.performance = parseInt(document.getElementById('person-perf-input').value, 10);
+            p.status = document.getElementById('person-status-input').value;
+            p.lastSectorId = document.getElementById('person-last-sector-input').value;
+
+            syncAssignmentSlots();
+            saveToLocalStorage(false);
+            closePersonModal();
+            renderAll();
+            showToast('Dados atualizados!', 'success');
+        }
+
+        // =========================================================
+        // ABA 3: RUAS & BARRA DE VOLUMETRIA
+        // =========================================================
+        function renderSectorsConfigTab() {
+            const container = document.getElementById('sectors-config-grid');
+            if (!container) return;
+
+            container.innerHTML = state.sectors.map(sec => {
+                const style = getVolumetryStyle(sec.volumetry);
+                const zoneLabel = sec.zone === 'INTERFLEX' ? 'Interflex' : sec.zone === 'RUAS' ? 'Ruas' : 'Área Operacional';
+                const menBadge = isSectorMenOnly(sec)
+                    ? `<span class="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-700 text-[10px] font-extrabold">♂ Somente Homens</span>`
+                    : '';
+
+                return `
+                    <div class="bg-white rounded-2xl border ${style.border} p-4 shadow-2xs space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-orange-600">${zoneLabel}</span>
+                                <div class="flex items-center gap-2 mt-0.5">
+                                    <input type="text" value="${sec.name}" onchange="renameSector('${sec.id}', this.value)" class="text-sm font-black text-slate-900 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 w-32 focus:outline-none focus:border-orange-500">
+                                    ${menBadge}
+                                </div>
+                            </div>
+                            ${!sec.lockedCore ? `
+                                <button onclick="deleteSector('${sec.id}')" class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs cursor-pointer" title="Excluir Rua">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            ` : ''}
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between text-xs font-bold mb-1">
+                                <span class="text-slate-600">Barra de Volumetria</span>
+                                <span class="${style.text} font-black">${sec.volumetry}%</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-1.5">
+                                <div class="h-full ${style.bar}" style="width: ${sec.volumetry}%"></div>
+                            </div>
+                            <input type="range" min="10" max="100" value="${sec.volumetry}" oninput="updateSectorVolumetry('${sec.id}', this.value)" class="w-full accent-orange-500 cursor-pointer">
+                        </div>
+
+                        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                            <span class="text-xs font-bold text-slate-600">Posições / Vagas:</span>
+                            <div class="flex items-center gap-2">
+                                <button onclick="adjustSlots('${sec.id}', -1)" class="w-7 h-7 rounded-lg bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 font-black cursor-pointer">-</button>
+                                <span class="text-sm font-black text-slate-900 w-6 text-center">${sec.slotsCount}</span>
+                                <button onclick="adjustSlots('${sec.id}', 1)" class="w-7 h-7 rounded-lg bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-700 font-black cursor-pointer">+</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateSectorVolumetry(secId, val) {
+            const sec = state.sectors.find(s => s.id === secId);
+            if (!sec) return;
+            sec.volumetry = parseInt(val, 10);
+            saveToLocalStorage(false);
+            renderAll();
+        }
+
+        function adjustSlots(secId, delta) {
+            const sec = state.sectors.find(s => s.id === secId);
+            if (!sec) return;
+            sec.slotsCount = Math.max(1, Math.min(12, sec.slotsCount + delta));
+            syncAssignmentSlots();
+            saveToLocalStorage(false);
+            renderAll();
+        }
+
+        function renameSector(secId, newName) {
+            const sec = state.sectors.find(s => s.id === secId);
+            if (!sec || !newName.trim()) return;
+            sec.name = newName.trim().toUpperCase();
+            saveToLocalStorage(false);
+            renderAll();
+        }
+
+        function addNewSector(event) {
+            event.preventDefault();
+            const nameInput = document.getElementById('new-sector-name');
+            const zoneInput = document.getElementById('new-sector-zone');
+            const name = nameInput.value.trim().toUpperCase();
+            if (!name) return;
+
+            state.sectors.push({
+                id: 'sec_' + Date.now(),
+                name,
+                zone: zoneInput.value,
+                volumetry: 75,
+                slotsCount: 4,
+                lockedCore: false,
+                menOnly: false
+            });
+            nameInput.value = '';
+            syncAssignmentSlots();
+            saveToLocalStorage(false);
+            renderAll();
+            showToast(`Rua ${name} criada com sucesso!`, 'success');
+        }
+
+        function deleteSector(secId) {
+            state.sectors = state.sectors.filter(s => s.id !== secId);
+            syncAssignmentSlots();
+            saveToLocalStorage(false);
+            renderAll();
+            showToast('Rua removida do layout.', 'info');
+        }
+
+        // =========================================================
+        // ABA 4: HISTÓRICO & BACKUP + PAINEL LATERAL
+        // =========================================================
+        function renderHistoryTab() {
+            const container = document.getElementById('history-matrix-container');
+            if (!container) return;
+
+            container.innerHTML = state.people.map(p => {
+                const lastSec = state.sectors.find(s => s.id === p.lastSectorId);
+                return `
+                    <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-slate-900">${p.name}</span>
+                            <span class="text-[10px] font-bold ${p.gender === 'M' ? 'text-blue-600' : 'text-pink-600'}">${p.gender === 'M' ? '♂' : '♀'}</span>
+                        </div>
+                        <span class="px-2.5 py-0.5 rounded-full font-bold ${lastSec ? 'bg-orange-100 text-orange-800 border border-orange-200' : 'bg-slate-100 text-slate-500'}">
+                            ${lastSec ? `Bloqueado em: ${formatSectorLabel(lastSec)}` : 'Sem bloqueio'}
+                        </span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderSummaryDrawer() {
+            const container = document.getElementById('drawer-summary-list');
+            if (!container) return;
+
+            container.innerHTML = state.sectors.map(sec => {
+                const style = getVolumetryStyle(sec.volumetry);
+                const assignedPeople = (state.assignments[sec.id] || [])
+                    .map(s => state.people.find(p => p.id === s.personId))
+                    .filter(Boolean);
+                const avgPerf = assignedPeople.length
+                    ? Math.round(assignedPeople.reduce((acc, p) => acc + p.performance, 0) / assignedPeople.length)
+                    : 0;
+
+                return `
+                    <div class="rounded-xl border ${style.border} bg-orange-50/30 p-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-black text-slate-900">${formatSectorLabel(sec)}</span>
+                            <span class="px-2 py-0.5 rounded border ${style.badge} text-[10px] font-extrabold">Vol. ${sec.volumetry}%</span>
+                        </div>
+                        <p class="text-[11px] text-slate-700 mt-1 font-medium">
+                            ${assignedPeople.length ? assignedPeople.map(p => p.name).join(', ') : 'Nenhuma pessoa alocada'}
+                        </p>
+                        <div class="flex items-center justify-between text-[10px] text-slate-500 mt-1.5 pt-1.5 border-t border-orange-100">
+                            <span>Média Desempenho: <strong class="text-orange-600">${avgPerf}%</strong></span>
+                            <span>${assignedPeople.length}/${sec.slotsCount} vagas</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function getAssignedSectorOfPerson(personId) {
+            for (const sec of state.sectors) {
+                const slots = state.assignments[sec.id] || [];
+                if (slots.some(s => s.personId === personId)) return sec;
+            }
+            return null;
+        }
+
+        function clearRotationHistory() {
+            state.people.forEach(p => { p.lastSectorId = ''; });
+            saveToLocalStorage(false);
+            renderAll();
+            showToast('Histórico de última rua limpo!', 'info');
+        }
+
+        function exportBackupJSON() {
+            const blob = new Blob([JSON.stringify({
+                sectors: state.sectors,
+                people: state.people,
+                assignments: state.assignments
+            }, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `backup-interflex-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function importBackupJSON(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.sectors && data.people) {
+                        state.sectors = data.sectors;
+                        state.people = data.people;
+                        state.assignments = data.assignments || {};
+                        syncAssignmentSlots();
+                        saveToLocalStorage(false);
+                        renderAll();
+                        showToast('Backup restaurado com sucesso!', 'success');
+                    }
+                } catch (err) {
+                    showToast('Arquivo JSON inválido.', 'warning');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function resetFactoryDefaults() {
+            localStorage.removeItem(STORAGE_KEY);
+            initApp();
+            showToast('Sistema restaurado para o padrão original!', 'success');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const colors = {
+                success: 'bg-orange-600 text-white border-orange-700',
+                warning: 'bg-amber-500 text-white border-amber-600',
+                info: 'bg-slate-800 text-white border-slate-900'
+            };
+            const toast = document.createElement('div');
+            toast.className = `px-4 py-2.5 rounded-xl border shadow-lg text-xs font-bold flex items-center gap-2 transition-all ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="fa-solid fa-circle-info"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>
